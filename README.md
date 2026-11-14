@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<kullanıcı-adın>/custlytics/main/assets/logo-dark.svg">
+    <img alt="custlytics" src="https://raw.githubusercontent.com/<kullanıcı-adın>/custlytics/main/assets/logo-light.svg" width="480">
+  </picture>
+</p>
+
 # custlytics
 
 Lightweight customer analytics for **pandas and polars**: RFM segmentation, cohort retention,
