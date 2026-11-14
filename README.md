@@ -1,0 +1,75 @@
+# custlytics
+
+Lightweight customer analytics for **pandas and polars**: RFM segmentation, cohort retention,
+customer KPIs and [lifetimes](https://github.com/CamDavidsonPilon/lifetimes)-compatible summaries.
+
+- **One API, both backends.** Pass a pandas or polars DataFrame and you get the same type back
+  (built on [narwhals](https://narwhals-dev.github.io/narwhals/)).
+- **Light.** The only runtime dependency is narwhals. No SciPy, no PyMC.
+- **lifetimes-compatible.** `summary_data_from_transaction_data` matches lifetimes' output, so
+  it can feed BG/NBD, Pareto/NBD and Gamma-Gamma models.
+
+## Install
+
+```bash
+pip install "custlytics[polars]"   # or [pandas]
+uv add "custlytics[polars]"
+```
+
+Requires Python 3.12+.
+
+## Quickstart
+
+```python
+import custlytics as cl
+
+tx = cl.generate_transactions(n_customers=1_000, backend="polars")  # customer_id, date, amount
+
+cl.kpis(tx, "customer_id", "date", "amount")
+# {'n_customers': 1000, 'n_orders': 3789, 'avg_order_value': 403.4, 'repeat_purchase_rate': 0.667, ...}
+
+rfm = cl.rfm(tx, "customer_id", "date", "amount")
+# customer_id | recency | frequency | monetary | r_score | f_score | m_score | rfm_score | segment
+
+retention = cl.cohort_retention(tx, "customer_id", "date", period="M", wide=True)
+# cohort | cohort_size | 0 | 1 | 2 | ...
+
+summary = cl.summary_data_from_transaction_data(tx, "customer_id", "date", "amount")
+# customer_id | frequency | recency | T | monetary_value
+```
+
+## API
+
+| Function | What it returns |
+| --- | --- |
+| `rfm(...)` | Recency (days), frequency, monetary per customer; 1-5 quantile scores and segment labels |
+| `cohort_retention(...)` | Monthly or weekly acquisition cohorts, long table or retention matrix |
+| `customer_metrics(...)` | Orders, total spend (historical CLV), AOV, tenure, average days between purchases |
+| `kpis(...)` | Business-level KPIs as a dict |
+| `summary_data_from_transaction_data(...)` | lifetimes-style `frequency, recency, T, monetary_value` |
+| `generate_transactions(...)` | Synthetic transaction log for examples and tests |
+
+### RFM segments
+
+Segments are derived from the R and F scores (1-5): `champions`, `loyal_customers`,
+`potential_loyalists`, `new_customers`, `promising`, `need_attention`, `about_to_sleep`,
+`at_risk`, `cannot_lose_them`, `hibernating`. The full mapping is exposed as `cl.SEGMENTS`.
+
+## Development
+
+```bash
+uv sync --all-extras
+uv run pytest          # every test runs on both pandas and polars
+uv run ruff check . && uv run mypy src
+```
+
+## Roadmap
+
+- [ ] Probabilistic CLV: BG/NBD + Gamma-Gamma
+- [ ] Churn labelling and survival curves
+- [ ] LazyFrame / DuckDB support
+- [ ] Uplift and causal effect estimation for campaigns
+
+## License
+
+MIT

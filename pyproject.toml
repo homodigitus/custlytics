@@ -1,0 +1,59 @@
+[project]
+name = "custlytics"
+version = "0.1.0"
+description = "Lightweight customer analytics (RFM, cohorts, lifetimes-style summaries) for pandas and polars."
+readme = "README.md"
+authors = [
+    { name = "Murat Öztürkmen" }
+]
+requires-python = ">=3.12"
+license = "MIT"
+keywords = ["customer-analytics", "rfm", "cohort", "clv", "pandas", "polars", "narwhals"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Typing :: Typed",
+]
+dependencies = [
+    "narwhals>=2.28.0",
+]
+
+[project.optional-dependencies]
+pandas = [
+    "pandas>=2.2",
+]
+polars = [
+    "polars>=1.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pandas>=3.1.1",
+    "polars>=2.1.0",
+    "pyarrow>=26.0.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.5",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=custlytics --cov-report=term-missing"
+
+[tool.mypy]
+strict = true
