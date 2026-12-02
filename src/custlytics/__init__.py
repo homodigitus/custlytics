@@ -15,4 +15,4 @@ __all__ = [
     "rfm",
     "summary_data_from_transaction_data",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
