@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/<kullanıcı-adın>/custlytics/main/assets/logo-dark.svg">
-    <img alt="custlytics" src="https://raw.githubusercontent.com/<kullanıcı-adın>/custlytics/main/assets/logo-light.svg" width="480">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/homodigitus/custlytics/main/assets/logo-dark.svg">
+    <img alt="custlytics" src="https://raw.githubusercontent.com/homodigitus/custlytics/main/assets/logo-light.svg" width="480">
   </picture>
 </p>
 
