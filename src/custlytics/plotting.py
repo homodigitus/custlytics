@@ -17,7 +17,7 @@ try:
     import matplotlib.pyplot as plt
     from matplotlib.axes import Axes
     from matplotlib.colors import LinearSegmentedColormap
-    from matplotlib.ticker import PercentFormatter
+    from matplotlib.ticker import PercentFormatter, StrMethodFormatter
 except ImportError as e:  # pragma: no cover
     raise ImportError('custlytics.plotting needs matplotlib: pip install "custlytics[plot]"') from e
 
@@ -263,4 +263,32 @@ def plot_survival(
         ax.legend(frameon=False, labelcolor=_MUTED, title=extra[0].replace("_", " "))
     default = "Customers with the event so far" if cumulative else "Customers without the event"
     _title(ax, title or default)
+    return ax
+
+
+def plot_uplift_curve(
+    curve: Any, ax: Axes | None = None, *, ci: bool = True, title: str | None = None
+) -> Axes:
+    """Gain by share of customers treated, from :func:`custlytics.causal.uplift_curve`.
+
+    The further the curve bends above the straight line, the more targeting by predicted uplift
+    beats picking customers at random.
+    """
+    columns = ["share", "gain", "ci_lower", "ci_upper", "gain_random"]
+    frame = to_frame(curve, columns)
+    share, gain, low, high, at_random = (frame[c].to_list() for c in columns)
+    ax = _axes(ax, 7.5, 4.5)
+    if ci:
+        ax.fill_between(share, low, high, color=_TEAL, alpha=0.15, lw=0)
+    ax.plot(share, gain, color=_TEAL, lw=2, label="Highest predicted uplift first")
+    ax.plot(share, at_random, color=_MUTED, lw=1.5, ls="--", label="Random customers")
+    ax.set_xlim(0, 1)
+    ax.xaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+    ax.grid(axis="y", color=_GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    ax.set_xlabel("Share of customers treated", color=_MUTED)
+    ax.set_ylabel("Extra outcome in total", color=_MUTED)
+    ax.legend(frameon=False, labelcolor=_MUTED, loc="upper left")
+    _title(ax, title or "Gain from targeting by uplift")
     return ax
