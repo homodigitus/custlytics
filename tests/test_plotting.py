@@ -9,12 +9,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import custlytics as cl
+from custlytics.causal import uplift_curve
 from custlytics.clv import BetaGeoFitter, ParetoNBDFitter
 from custlytics.plotting import (
     plot_cohort_retention,
     plot_holdout,
     plot_rfm_segments,
     plot_survival,
+    plot_uplift_curve,
 )
 
 
@@ -87,3 +89,11 @@ def test_survival_plot_errors() -> None:
         plot_survival(curve.head(0))
     with pytest.raises(ValueError, match="one group"):
         plot_survival(curve.with_columns(x=1, y=2))
+
+
+def test_uplift_plot() -> None:
+    data = cl.generate_campaign(n_customers=500, backend="polars").rename({"true_uplift": "uplift"})
+    curve = uplift_curve(data, "treated", "spend", points=10)
+    ax = plot_uplift_curve(curve)
+    assert list(ax.lines[0].get_ydata()) == curve["gain"].to_list()
+    assert len(plot_uplift_curve(curve, ci=False, title="T").collections) == 0

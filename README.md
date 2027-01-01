@@ -21,7 +21,8 @@ customer KPIs and [lifetimes](https://github.com/CamDavidsonPilon/lifetimes)-com
 ```bash
 pip install "custlytics[polars]"        # or [pandas]
 pip install "custlytics[polars,clv]"    # + CLV models (numpy, scipy)
-pip install "custlytics[polars,clv,plot]"   # + charts (matplotlib)
+pip install "custlytics[polars,causal]" # + campaign effects and uplift (numpy)
+pip install "custlytics[polars,clv,causal,plot]"   # everything, with charts (matplotlib)
 ```
 
 Requires Python 3.12+.
@@ -123,6 +124,49 @@ features from the past (`*_cal`), and `frequency_holdout == 0` means no purchase
 Survival regression is out of scope; `duration` and `event` can go straight into
 [lifelines](https://github.com/CamDavidsonPilon/lifelines) after dropping missing durations.
 
+## Did the campaign work, and for whom?
+
+Customers who got a campaign are rarely like those who did not, so comparing their spend mostly
+measures who was targeted. Hold back a random control group if you can:
+
+```python
+from custlytics.causal import UpliftModel, campaign_effect, uplift_by_group, uplift_curve
+from custlytics.plotting import plot_uplift_curve
+
+data = cl.generate_campaign(n_customers=10_000, backend="polars")  # one row per customer
+covariates = ["recency", "frequency"]  # known before the campaign
+
+campaign_effect(data, "treated", "spend", covariates, randomized=True)
+# effect, ci_lower, ci_upper, p_value, control_mean, relative_effect, ...
+
+# Who reacts? Fit on one half of the customers, check on the other.
+train, test = data[:5_000], data[5_000:]
+model = UpliftModel().fit(train, "treated", "spend", covariates, randomized=True)
+scored = model.predict(test)  # adds an uplift column
+uplift_by_group(scored, "treated", "spend")  # predicted vs actual effect per group
+plot_uplift_curve(uplift_curve(scored, "treated", "spend"))
+```
+
+`cl.campaign_data(campaign, tx, ..., campaign_date=...)` builds such a table from your transactions
+and a list of treated and held-back customers, without letting the campaign leak into the covariates.
+
+**No control group?** `randomized=False` adjusts for `covariates` with a doubly robust estimator
+(double machine learning). The result is only right if the covariates include everything that
+influenced both targeting and spending, and no method can verify that from the data. Use
+`covariate_balance` to see how different the groups were, and `estimand="att"` to ask only about the
+customers who were treated. The default models are linear; any scikit-learn style estimator can
+replace them.
+
+How it was checked:
+
+- Estimates agree with DoubleML and EconML, and 95% intervals cover the truth 93-96% of the time in
+  simulations.
+- LaLonde job training data, where the experiment gives the answer (+$1,794): replacing the control
+  group with unrelated survey data gives -$8,498 when comparing means and about +$1,300 when adjusted.
+- Hillstrom e-mail test (64,000 customers): for the women's mailing, the top 40% by predicted uplift
+  bring 66% of the extra visits. For the men's mailing the ranking hardly beats random. Always check
+  the curve before you target.
+
 ## Charts
 
 ```python
@@ -147,13 +191,18 @@ plot_rfm_segments(rfm)
 | `time_to_repeat(...)` | Days from first to second purchase, censored if there is none yet |
 | `churn_labels(...)` | Inactivity-based churn label, threshold used, and survival input |
 | `kaplan_meier(...)` | Survival curve with confidence intervals, optionally per group |
+| `campaign_data(...)` | Pre-campaign covariates and post-campaign outcomes per customer |
+| `causal.campaign_effect(...)` | Average effect of a campaign with confidence interval |
+| `causal.covariate_balance(...)` | How comparable treated and control customers were |
+| `causal.UpliftModel` | Expected effect per customer (DR-learner) |
+| `causal.uplift_by_group(...)`, `causal.uplift_curve(...)` | Predicted vs actual uplift, gain from targeting |
 | `clv.BetaGeoFitter`, `clv.ParetoNBDFitter` | Purchase-count models: BG/NBD and Pareto/NBD |
 | `clv.GammaGammaFitter` | Average order value model |
 | `clv.predict_clv(...)` | P(alive), expected purchases, expected order value and discounted CLV per customer |
 | `diagnostics.evaluate_holdout(...)` | Holdout errors of a model next to a naive baseline |
 | `diagnostics.holdout_by_frequency(...)` | Mean actual and predicted holdout purchases by past purchases |
-| `plotting.plot_cohort_retention(...)`, `plot_rfm_segments(...)`, `plot_holdout(...)`, `plot_survival(...)` | matplotlib charts, return the Axes |
-| `generate_transactions(...)` | Synthetic transaction log for examples and tests |
+| `plotting.plot_cohort_retention(...)`, `plot_rfm_segments(...)`, `plot_holdout(...)`, `plot_survival(...)`, `plot_uplift_curve(...)` | matplotlib charts, return the Axes |
+| `generate_transactions(...)`, `generate_campaign(...)` | Synthetic data for examples and tests |
 
 ### RFM segments
 
@@ -179,7 +228,7 @@ uv run ruff check . && uv run mypy src
 - [x] Charts: cohort heatmap, RFM segments, holdout
 - [x] Churn labelling and survival curves
 - [ ] LazyFrame / DuckDB support
-- [ ] Uplift and causal effect estimation for campaigns
+- [x] Uplift and causal effect estimation for campaigns
 
 ## License
 

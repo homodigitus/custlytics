@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -43,3 +44,38 @@ def generate_transactions(
 
     data = {"customer_id": ids, "date": dates, "amount": amounts}
     return nw.from_dict(data, backend=backend).sort("date").to_native()
+
+
+def generate_campaign(
+    n_customers: int = 5_000,
+    seed: int = 42,
+    backend: Literal["pandas", "polars"] = "pandas",
+    *,
+    randomized: bool = True,
+) -> Any:
+    """Simulate a campaign with a known effect per customer.
+
+    The campaign works best on customers who have been away for a while and does nothing for
+    frequent buyers, who would have bought anyway. With ``randomized=False`` it is aimed at recent
+    and frequent buyers, so simply comparing treated with untreated customers is misleading.
+
+    Returns columns ``customer_id, recency, frequency, treated, spend, true_uplift``.
+    """
+    rng = random.Random(seed)
+    data: dict[str, list[Any]] = {
+        name: []
+        for name in ("customer_id", "recency", "frequency", "treated", "spend", "true_uplift")
+    }
+    for i in range(n_customers):
+        recency = round(rng.uniform(0, 180))
+        frequency = 1 + int(rng.expovariate(1 / 3))
+        uplift = max(0.0, 5 + 0.15 * recency - 3 * frequency)
+        p = 0.5
+        if not randomized:
+            p = 1 / (1 + math.exp(0.012 * (recency - 90) - 0.25 * (frequency - 3.5)))
+        treated = int(rng.random() < p)
+        spend = 60 + 12 * frequency - 0.2 * recency + uplift * treated + rng.gauss(0, 30)
+        row = (f"C{i:05d}", recency, frequency, treated, round(spend, 2), uplift)
+        for name, value in zip(data, row, strict=True):
+            data[name].append(value)
+    return nw.from_dict(data, backend=backend).to_native()

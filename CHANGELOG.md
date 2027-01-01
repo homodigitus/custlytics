@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+No breaking changes.
+
+### Added
+
+- `causal` module (`custlytics[causal]`): `campaign_effect` for randomized and observational
+  campaigns, `covariate_balance`, `UpliftModel`, `uplift_by_group` and `uplift_curve`.
+- `campaign_data`: campaign table from a transaction log and a customer list.
+- `generate_campaign`: simulated campaign with known effects.
+- `plotting.plot_uplift_curve`.
+
 ## 0.4.0
 
 No breaking changes.
