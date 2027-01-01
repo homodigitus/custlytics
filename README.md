@@ -22,7 +22,8 @@ customer KPIs and [lifetimes](https://github.com/CamDavidsonPilon/lifetimes)-com
 pip install "custlytics[polars]"        # or [pandas]
 pip install "custlytics[polars,clv]"    # + CLV models (numpy, scipy)
 pip install "custlytics[polars,causal]" # + campaign effects and uplift (numpy)
-pip install "custlytics[polars,clv,causal,plot]"   # everything, with charts (matplotlib)
+pip install "custlytics[polars,wallet]" # + share of wallet (numpy, scipy)
+pip install "custlytics[polars,clv,causal,wallet,plot]"   # everything, with charts (matplotlib)
 ```
 
 Requires Python 3.12+.
@@ -167,6 +168,47 @@ How it was checked:
   bring 66% of the extra visits. For the men's mailing the ranking hardly beats random. Always check
   the curve before you target.
 
+## Who buys more elsewhere?
+
+Two customers bought ten times each. One bought everything from you, the other does most of their
+shopping at a competitor. `WalletModel` estimates the difference from purchase counts plus what you
+know about the customers (after
+[Glady & Croux, 2009](https://doi.org/10.1177/1094670508328983)):
+
+```python
+from custlytics.wallet import WalletModel
+
+customers = cl.generate_wallets(backend="polars")  # transactions, income, tenure, ...
+
+model = WalletModel(average_share=0.4)  # customers make 40% of their purchases with you
+model.fit(
+    customers,
+    "transactions",
+    size_covariates=["income"],  # how much do they buy in total?
+    share_covariates=["tenure"],  # how loyal are they?
+)
+model.predict(customers)  # ... | wallet_size | wallet_share | wallet_potential
+```
+
+**Use it to rank customers, not to forecast amounts.** Purchases elsewhere are never observed, so the
+model rests on assumptions you have to supply:
+
+- **`average_share` is required.** Purchase data barely reveal its level. In a simulation, entering
+  half the true value almost tripled the predicted purchases elsewhere, but the top 10% of customers
+  stayed 79% the same. Entering too much hurts the ranking more than entering too little. Market
+  share is a lower bound. `average_share="estimate"` infers it as in the paper and warns with the
+  plausible range.
+- **`unexplained`** says what it means if someone buys more than similar customers: a larger wallet
+  (`"size"`, the default) or a larger share for you (`"share"`). This can reverse the ranking, and the
+  data cannot tell which is right.
+- **You need an outside signal of wallet size**, such as income or company size. We hid part of the
+  real orders in two public datasets and tried to rank customers by what was hidden. With an outside
+  signal the model clearly beat ranking by current purchases on UCI Online Retail (rank correlation
+  0.54 vs 0.36) and tied on CDNOW (0.47). With only past purchases there was no reliable gain.
+
+`goodness_of_fit` tests whether the purchase counts match the model. If you can, survey a few hundred
+customers and compare.
+
 ## Charts
 
 ```python
@@ -196,13 +238,14 @@ plot_rfm_segments(rfm)
 | `causal.covariate_balance(...)` | How comparable treated and control customers were |
 | `causal.UpliftModel` | Expected effect per customer (DR-learner) |
 | `causal.uplift_by_group(...)`, `causal.uplift_curve(...)` | Predicted vs actual uplift, gain from targeting |
+| `wallet.WalletModel` | Size, share and potential of each customer's wallet |
 | `clv.BetaGeoFitter`, `clv.ParetoNBDFitter` | Purchase-count models: BG/NBD and Pareto/NBD |
 | `clv.GammaGammaFitter` | Average order value model |
 | `clv.predict_clv(...)` | P(alive), expected purchases, expected order value and discounted CLV per customer |
 | `diagnostics.evaluate_holdout(...)` | Holdout errors of a model next to a naive baseline |
 | `diagnostics.holdout_by_frequency(...)` | Mean actual and predicted holdout purchases by past purchases |
 | `plotting.plot_cohort_retention(...)`, `plot_rfm_segments(...)`, `plot_holdout(...)`, `plot_survival(...)`, `plot_uplift_curve(...)` | matplotlib charts, return the Axes |
-| `generate_transactions(...)`, `generate_campaign(...)` | Synthetic data for examples and tests |
+| `generate_transactions(...)`, `generate_campaign(...)`, `generate_wallets(...)` | Synthetic data for examples and tests |
 
 ### RFM segments
 
@@ -228,6 +271,7 @@ uv run ruff check . && uv run mypy src
 - [x] Charts: cohort heatmap, RFM segments, holdout
 - [x] Churn labelling and survival curves
 - [ ] LazyFrame / DuckDB support
+- [x] Share of wallet
 - [x] Uplift and causal effect estimation for campaigns
 
 ## License
