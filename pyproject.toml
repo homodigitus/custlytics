@@ -1,14 +1,17 @@
 [project]
 name = "custlytics"
 version = "0.6.1"
-description = "Lightweight customer analytics (RFM, cohorts, probabilistic CLV) for pandas and polars."
+description = "Customer analytics for pandas and polars: RFM, cohorts, churn, CLV, campaign uplift and share of wallet."
 readme = "README.md"
 authors = [
     { name = "Murat Öztürkmen" }
 ]
 requires-python = ">=3.12"
 license = "MIT"
-keywords = ["customer-analytics", "rfm", "cohort", "clv", "pandas", "polars", "narwhals"]
+keywords = [
+    "customer-analytics", "rfm", "cohort", "churn", "clv", "survival-analysis",
+    "uplift", "causal-inference", "share-of-wallet", "pandas", "polars", "narwhals",
+]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
