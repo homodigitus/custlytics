@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+Documentation only. The package behaves exactly as 0.6.0.
+
+- New documentation site: https://homodigitus.github.io/custlytics/
+- Shorter README, and links to the documentation on PyPI.
+
 ## 0.6.0
 
 No breaking changes.
