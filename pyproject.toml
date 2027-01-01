@@ -1,6 +1,6 @@
 [project]
 name = "custlytics"
-version = "0.5.0"
+version = "0.6.0"
 description = "Lightweight customer analytics (RFM, cohorts, probabilistic CLV) for pandas and polars."
 readme = "README.md"
 authors = [
@@ -43,6 +43,10 @@ plot = [
 
 causal = [
     "numpy>=1.26",
+]
+wallet = [
+    "numpy>=1.26",
+    "scipy>=1.11",
 ]
 
 [build-system]

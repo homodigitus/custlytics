@@ -79,3 +79,36 @@ def generate_campaign(
         for name, value in zip(data, row, strict=True):
             data[name].append(value)
     return nw.from_dict(data, backend=backend).to_native()
+
+
+def generate_wallets(
+    n_customers: int = 5_000,
+    seed: int = 42,
+    backend: Literal["pandas", "polars"] = "pandas",
+) -> Any:
+    """Simulate customers whose purchases elsewhere are known, to test wallet models.
+
+    Income drives how much customers buy in total and tenure how much of it they buy from you.
+    Customers also differ in ways the covariates do not show.
+
+    Returns columns ``customer_id, income, tenure, transactions, true_size, true_share``.
+    """
+    rng = random.Random(seed)
+    data: dict[str, list[Any]] = {
+        name: []
+        for name in ("customer_id", "income", "tenure", "transactions", "true_size", "true_share")
+    }
+    for i in range(n_customers):
+        income = round(rng.gauss(50, 15), 1)
+        tenure = round(rng.uniform(0, 10), 1)
+        rate = 15 * math.exp(0.03 * (income - 50)) * rng.gammavariate(3, 1 / 3)
+        share = 1 / (1 + math.exp(1.5 - 0.25 * tenure))
+        size, clock = 0, rng.expovariate(1)
+        while clock < rate:  # Poisson count: arrivals at unit rate
+            size += 1
+            clock += rng.expovariate(1)
+        bought = sum(rng.random() < share for _ in range(size))
+        row = (f"C{i:05d}", income, tenure, bought, size, share)
+        for name, value in zip(data, row, strict=True):
+            data[name].append(value)
+    return nw.from_dict(data, backend=backend).to_native()

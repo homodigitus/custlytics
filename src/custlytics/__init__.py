@@ -2,7 +2,7 @@
 
 from custlytics.campaign import campaign_data
 from custlytics.cohort import cohort_retention
-from custlytics.datasets import generate_campaign, generate_transactions
+from custlytics.datasets import generate_campaign, generate_transactions, generate_wallets
 from custlytics.metrics import customer_metrics, kpis
 from custlytics.rfm import SEGMENTS, rfm
 from custlytics.summary import (
@@ -20,10 +20,11 @@ __all__ = [
     "customer_metrics",
     "generate_campaign",
     "generate_transactions",
+    "generate_wallets",
     "kaplan_meier",
     "kpis",
     "rfm",
     "summary_data_from_transaction_data",
     "time_to_repeat",
 ]
-__version__ = "0.5.0"
+__version__ = "0.6.0"

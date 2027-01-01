@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+No breaking changes.
+
+### Added
+
+- `wallet.WalletModel` (`custlytics[wallet]`): size, share and potential of wallet without survey
+  data, after Glady & Croux (2009).
+- `generate_wallets`: simulated customers with known wallets.
+
 ## 0.5.0
 
 No breaking changes.
