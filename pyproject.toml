@@ -23,6 +23,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/homodigitus/custlytics"
+Documentation = "https://homodigitus.github.io/custlytics/"
 Issues = "https://github.com/homodigitus/custlytics/issues"
 Changelog = "https://github.com/homodigitus/custlytics/blob/main/CHANGELOG.md"
 
@@ -63,6 +64,10 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
     "scipy-stubs>=1.18.1.1",
+]
+docs = [
+    "mkdocstrings-python>=2.0.12",
+    "zensical>=0.1.8",
 ]
 
 [tool.ruff]

@@ -40,12 +40,13 @@ def campaign_data(
 
     Returns
     -------
-    ``campaign`` plus
+    DataFrame
+        ``campaign`` plus
 
-    * covariates: ``recency`` (days since last purchase), ``tenure`` (days since first purchase),
-      ``frequency`` (orders) and ``monetary`` (total spend). Customers without an earlier
-      purchase have 0 orders and spend, and a missing recency and tenure.
-    * outcomes: ``orders_after``, ``spend_after`` and ``purchased_after`` (0/1).
+        * covariates: ``recency`` (days since last purchase), ``tenure`` (days since first
+          purchase), ``frequency`` (orders) and ``monetary`` (total spend). Customers without an
+          earlier purchase have 0 orders and spend, and a missing recency and tenure.
+        * outcomes: ``orders_after``, ``spend_after`` and ``purchased_after`` (0/1).
     """
     if outcome_days < 1:
         raise ValueError("outcome_days must be >= 1")

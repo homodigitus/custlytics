@@ -1,0 +1,38 @@
+/* Brand colours from the logo. */
+:root {
+  --md-primary-fg-color: #0f766e;
+  --md-primary-fg-color--light: #14b8a6;
+  --md-primary-fg-color--dark: #115e59;
+  --md-accent-fg-color: #0d9488;
+  --md-typeset-a-color: #0f766e;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #0f766e;
+  --md-accent-fg-color: #5eead4;
+  --md-typeset-a-color: #2dd4bf;
+}
+
+/* Charts are drawn on white: keep them readable in dark mode. */
+.md-typeset img[src*="img/fig-"] {
+  border-radius: 6px;
+  display: block;
+  margin: 1em auto;
+  max-width: min(100%, 640px);
+}
+
+.md-typeset img.home-logo {
+  display: block;
+  margin: 0 0 0.5em -14px;
+  max-width: 100%;
+  width: 380px;
+}
+
+.md-typeset img.home-logo[src$="#only-dark"],
+[data-md-color-scheme="slate"] .md-typeset img.home-logo[src$="#only-light"] {
+  display: none;
+}
+
+[data-md-color-scheme="slate"] .md-typeset img.home-logo[src$="#only-dark"] {
+  display: block;
+}

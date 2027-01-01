@@ -69,15 +69,16 @@ def churn_labels(
 
     Returns
     -------
-    A DataFrame of the same type as the input, one row per customer:
+    DataFrame
+        Same type as the input, one row per customer:
 
-    * ``first_purchase``, ``last_purchase``, ``days_inactive``
-    * ``threshold_days``: the threshold that was used
-    * ``churned``: ``days_inactive > threshold_days``
-    * ``duration``, ``event``: input for :func:`kaplan_meier`. ``duration`` runs from the first
-      to the last purchase for churned customers. The others are known to be active until
-      ``threshold_days`` before the end, so they are censored there. Customers acquired after
-      that point are too recent to judge and get a missing ``duration``.
+        * ``first_purchase``, ``last_purchase``, ``days_inactive``
+        * ``threshold_days``: the threshold that was used
+        * ``churned``: ``days_inactive > threshold_days``
+        * ``duration``, ``event``: input for :func:`kaplan_meier`. ``duration`` runs from the
+          first to the last purchase for churned customers. The others are known to be active
+          until ``threshold_days`` before the end, so they are censored there. Customers acquired
+          after that point are too recent to judge and get a missing ``duration``.
     """
     if inactivity_days is not None and not inactivity_days > 0:
         raise ValueError("inactivity_days must be > 0")
@@ -181,9 +182,10 @@ def kaplan_meier(
 
     Returns
     -------
-    A DataFrame of the same type as the input with (``by``,) ``time``, ``at_risk``, ``events``,
-    ``censored``, ``survival``, ``ci_lower`` and ``ci_upper``. Each curve starts at time 0 and
-    has one row per distinct duration. The interval is missing once survival reaches 0.
+    DataFrame
+        Same type as the input, with (``by``,) ``time``, ``at_risk``, ``events``, ``censored``,
+        ``survival``, ``ci_lower`` and ``ci_upper``. Each curve starts at time 0 and has one row
+        per distinct duration. The interval is missing once survival reaches 0.
     """
     if not 0 < confidence < 1:
         raise ValueError("confidence must be between 0 and 1")
