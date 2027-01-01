@@ -1,7 +1,7 @@
 [project]
 name = "custlytics"
-version = "0.2.0"
-description = "Lightweight customer analytics (RFM, cohorts, lifetimes-style summaries) for pandas and polars."
+version = "0.3.0"
+description = "Lightweight customer analytics (RFM, cohorts, probabilistic CLV) for pandas and polars."
 readme = "README.md"
 authors = [
     { name = "Murat Öztürkmen" }
@@ -21,6 +21,11 @@ dependencies = [
     "narwhals>=2.28.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/homodigitus/custlytics"
+Issues = "https://github.com/homodigitus/custlytics/issues"
+Changelog = "https://github.com/homodigitus/custlytics/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 pandas = [
     "pandas>=2.2",
@@ -31,6 +36,9 @@ polars = [
 clv = [
     "numpy>=1.26",
     "scipy>=1.11",
+]
+plot = [
+    "matplotlib>=3.8",
 ]
 
 [build-system]
