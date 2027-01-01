@@ -245,9 +245,10 @@ def campaign_effect(
 
     Returns
     -------
-    ``effect``, ``std_error``, ``ci_lower``, ``ci_upper``, ``p_value``, ``control_mean`` (expected
-    outcome without the campaign), ``relative_effect``, ``n_treated`` and ``n_control``. Intervals
-    use the normal approximation.
+    dict
+        ``effect``, ``std_error``, ``ci_lower``, ``ci_upper``, ``p_value``, ``control_mean``
+        (expected outcome without the campaign), ``relative_effect``, ``n_treated`` and
+        ``n_control``. Intervals use the normal approximation.
     """
     _check_design(randomized, covariates)
     if estimand not in ("ate", "att"):

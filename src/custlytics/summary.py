@@ -45,7 +45,8 @@ def summary_data_from_transaction_data(
 
     Returns
     -------
-    A DataFrame of the same type as the input.
+    DataFrame
+        Same type as the input.
     """
     cols = [customer_id_col, datetime_col]
     if monetary_value_col:
@@ -121,10 +122,11 @@ def calibration_and_holdout_data(
 
     Returns
     -------
-    A DataFrame of the same type as the input with ``frequency_cal``, ``recency_cal``,
-    ``T_cal``, ``frequency_holdout`` (days with a purchase) and ``duration_holdout``. With
-    ``monetary_value_col`` also ``monetary_value_cal`` and ``monetary_value_holdout`` (mean
-    value per purchase day, 0 without purchases).
+    DataFrame
+        Same type as the input, with ``frequency_cal``, ``recency_cal``, ``T_cal``,
+        ``frequency_holdout`` (days with a purchase) and ``duration_holdout``. With
+        ``monetary_value_col`` also ``monetary_value_cal`` and ``monetary_value_holdout`` (mean
+        value per purchase day, 0 without purchases).
     """
     cols = [customer_id_col, datetime_col, *([monetary_value_col] if monetary_value_col else [])]
     frame = to_frame(transactions, cols)

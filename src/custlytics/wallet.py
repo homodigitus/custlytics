@@ -207,6 +207,8 @@ class WalletModel:
     ) -> WalletModel:
         """Fit on one row per customer.
 
+        Measure covariates before the period in which purchases are counted.
+
         Parameters
         ----------
         transactions_col:
@@ -219,8 +221,6 @@ class WalletModel:
             Columns related to loyalty rather than wealth: tenure, recency, distance to a
             competitor, ... Past purchases reflect both size and share; using them for only one
             of the two attributes the whole difference to it.
-
-        Measure covariates before the period in which purchases are counted.
         """
         if not size_covariates or not share_covariates:
             raise ValueError("Need at least one size covariate and one share covariate")

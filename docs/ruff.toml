@@ -1,0 +1,3 @@
+extend = "../pyproject.toml"
+# Keeps code blocks within the width of the page.
+line-length = 78
