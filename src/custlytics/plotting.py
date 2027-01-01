@@ -32,6 +32,9 @@ if TYPE_CHECKING:
 _INK, _MUTED, _GRID = "#14213D", "#4B5563", "#E5E7EB"
 _TEAL = "#0D9488"
 _MODEL_COLORS = (_TEAL, "#C2410C", "#4F46E5")
+# Curves differ in line style as well as colour, for colour-blind readers and print.
+_CURVES = ((_TEAL, "-"), ("#C2410C", "--"), ("#4F46E5", "-."), (_INK, ":"))
+_CURVE_COLUMNS = ("time", "at_risk", "events", "censored", "survival", "ci_lower", "ci_upper")
 _RETENTION = LinearSegmentedColormap.from_list(
     "custlytics", ["#F0FDFA", "#99F6E4", "#2DD4BF", "#0D9488", "#115E59"]
 )
@@ -206,4 +209,58 @@ def plot_holdout(
     ax.set_ylabel("Mean purchases in holdout", color=_MUTED)
     ax.legend(frameon=False, labelcolor=_MUTED)
     _title(ax, title or "Holdout: actual vs predicted")
+    return ax
+
+
+def plot_survival(
+    curve: Any,
+    ax: Axes | None = None,
+    *,
+    cumulative: bool = False,
+    max_time: float | None = None,
+    ci: bool = True,
+    title: str | None = None,
+) -> Axes:
+    """Step plot of :func:`custlytics.kaplan_meier` output, one line per group (up to 4).
+
+    With ``cumulative=True`` draws ``1 - survival``, the share of customers who had the event:
+    for :func:`custlytics.time_to_repeat` that is the share who came back. ``max_time`` cuts the
+    time axis, which is useful when few customers are left at the end.
+    """
+    frame = to_frame(curve, list(_CURVE_COLUMNS))
+    if frame.is_empty():
+        raise ValueError("The survival table is empty")
+    extra = [c for c in frame.columns if c not in _CURVE_COLUMNS]
+    if len(extra) > 1:
+        raise ValueError(f"Expected at most one group column, got {extra}")
+    groups = frame[extra[0]].unique(maintain_order=True).to_list() if extra else [None]
+    if len(groups) > len(_CURVES):
+        raise ValueError(f"At most {len(_CURVES)} groups can be told apart, got {len(groups)}")
+
+    def share(value: Any) -> float:
+        if value is None:
+            return float("nan")
+        return 1 - float(value) if cumulative else float(value)
+
+    ax = _axes(ax, 7.5, 4.5)
+    for group, (color, style) in zip(groups, _CURVES, strict=False):
+        part = frame.filter(nw.col(extra[0]) == group) if extra else frame
+        part = part.sort("time")
+        x = part["time"].to_list()
+        y = [share(v) for v in part["survival"].to_list()]
+        label = None if group is None else str(group)
+        ax.step(x, y, where="post", color=color, ls=style, lw=2, label=label)
+        if ci:
+            low, high = ([share(v) for v in part[c].to_list()] for c in ("ci_lower", "ci_upper"))
+            ax.fill_between(x, low, high, step="post", color=color, alpha=0.15, lw=0)
+    ax.set_ylim(0, None if cumulative else 1.02)
+    ax.set_xlim(0, max_time if max_time is not None else frame["time"].max())
+    ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+    ax.grid(axis="y", color=_GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    ax.set_xlabel("Days since first purchase", color=_MUTED)
+    if extra:
+        ax.legend(frameon=False, labelcolor=_MUTED, title=extra[0].replace("_", " "))
+    default = "Customers with the event so far" if cumulative else "Customers without the event"
+    _title(ax, title or default)
     return ax

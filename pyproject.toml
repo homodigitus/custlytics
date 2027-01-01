@@ -1,6 +1,6 @@
 [project]
 name = "custlytics"
-version = "0.3.0"
+version = "0.4.0"
 description = "Lightweight customer analytics (RFM, cohorts, probabilistic CLV) for pandas and polars."
 readme = "README.md"
 authors = [

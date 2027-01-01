@@ -10,7 +10,12 @@ import matplotlib.pyplot as plt
 
 import custlytics as cl
 from custlytics.clv import BetaGeoFitter, ParetoNBDFitter
-from custlytics.plotting import plot_cohort_retention, plot_holdout, plot_rfm_segments
+from custlytics.plotting import (
+    plot_cohort_retention,
+    plot_holdout,
+    plot_rfm_segments,
+    plot_survival,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -54,3 +59,31 @@ def test_holdout_plot() -> None:
     assert [t.get_text() for t in ax.get_xticklabels()] == ["0", "1", "2", "3+"]
     with pytest.raises(ValueError, match="models"):
         plot_holdout(split, {})
+
+
+def test_survival_plot(tx) -> None:  # type: ignore[no-untyped-def]
+    repeat = cl.time_to_repeat(tx, "customer_id", "date")
+    curve = cl.kaplan_meier(repeat)
+    ax = plot_survival(curve, max_time=20)
+    assert ax.get_xlim() == (0, 20) and ax.get_legend() is None
+    down = list(ax.lines[0].get_ydata())
+    up = list(plot_survival(curve, cumulative=True, ci=False).lines[0].get_ydata())
+    assert up == pytest.approx([1 - v for v in down])
+
+    grouped = nw.from_native(repeat).with_columns(nw.col("customer_id").alias("group"))
+    by = cl.kaplan_meier(grouped.to_native(), by="group")
+    labels = plot_survival(by).get_legend_handles_labels()[1]
+    assert labels == ["A", "B", "C", "D"]
+
+
+def test_survival_plot_errors() -> None:
+    import polars as pl
+
+    data = pl.DataFrame({"duration": [1.0] * 5, "event": [True] * 5, "g": list("abcde")})
+    with pytest.raises(ValueError, match="At most 4"):
+        plot_survival(cl.kaplan_meier(data, by="g"))
+    curve = cl.kaplan_meier(data)
+    with pytest.raises(ValueError, match="empty"):
+        plot_survival(curve.head(0))
+    with pytest.raises(ValueError, match="one group"):
+        plot_survival(curve.with_columns(x=1, y=2))

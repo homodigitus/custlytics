@@ -90,6 +90,39 @@ plot_holdout(split, {"BG/NBD": bgf, "Pareto/NBD": pnbd})
 If a model does not beat `mae_naive` / `rmse_naive`, do not rely on its CLV. Seasonality is a common
 cause: these models assume a constant purchase rate.
 
+## Churn and repeat purchases
+
+Without a contract nobody cancels, so churn is a definition: no purchase for `inactivity_days`. A
+second purchase, in contrast, is actually observed. Both feed the same Kaplan-Meier estimator, which
+handles customers whose story is not over yet.
+
+```python
+from custlytics.plotting import plot_survival
+
+# What share of new customers comes back, and how fast?
+repeat = cl.time_to_repeat(tx, "customer_id", "date")
+curve = cl.kaplan_meier(
+    repeat
+)  # time | at_risk | events | censored | survival | ci_lower | ci_upper
+plot_survival(curve, cumulative=True, max_time=180)
+
+# Who has gone quiet? The threshold is derived from past purchase gaps unless you set it.
+churn = cl.churn_labels(tx, "customer_id", "date")  # or inactivity_days=90
+plot_survival(cl.kaplan_meier(churn))
+```
+
+Use `by="segment"` (any column you add) to get one curve per group.
+
+Treat the automatic threshold as a starting point and check `threshold_days`. Backtested on the
+one-year UCI Online Retail data, 42% of the customers it labelled as churned bought again within the
+next three months; on CDNOW 12% did within six months. To check your own data, label at an earlier
+`observation_period_end` and count who came back.
+
+For a machine learning target, avoid leakage by splitting first: `calibration_and_holdout_data` gives
+features from the past (`*_cal`), and `frequency_holdout == 0` means no purchase in the holdout.
+Survival regression is out of scope; `duration` and `event` can go straight into
+[lifelines](https://github.com/CamDavidsonPilon/lifelines) after dropping missing durations.
+
 ## Charts
 
 ```python
@@ -111,12 +144,15 @@ plot_rfm_segments(rfm)
 | `kpis(...)` | Business-level KPIs as a dict |
 | `summary_data_from_transaction_data(...)` | lifetimes-style `frequency, recency, T, monetary_value` |
 | `calibration_and_holdout_data(...)` | Calibration/holdout split, one row per customer |
+| `time_to_repeat(...)` | Days from first to second purchase, censored if there is none yet |
+| `churn_labels(...)` | Inactivity-based churn label, threshold used, and survival input |
+| `kaplan_meier(...)` | Survival curve with confidence intervals, optionally per group |
 | `clv.BetaGeoFitter`, `clv.ParetoNBDFitter` | Purchase-count models: BG/NBD and Pareto/NBD |
 | `clv.GammaGammaFitter` | Average order value model |
 | `clv.predict_clv(...)` | P(alive), expected purchases, expected order value and discounted CLV per customer |
 | `diagnostics.evaluate_holdout(...)` | Holdout errors of a model next to a naive baseline |
 | `diagnostics.holdout_by_frequency(...)` | Mean actual and predicted holdout purchases by past purchases |
-| `plotting.plot_cohort_retention(...)`, `plot_rfm_segments(...)`, `plot_holdout(...)` | matplotlib charts, return the Axes |
+| `plotting.plot_cohort_retention(...)`, `plot_rfm_segments(...)`, `plot_holdout(...)`, `plot_survival(...)` | matplotlib charts, return the Axes |
 | `generate_transactions(...)` | Synthetic transaction log for examples and tests |
 
 ### RFM segments
@@ -141,7 +177,7 @@ uv run ruff check . && uv run mypy src
 - [x] Probabilistic CLV: BG/NBD + Gamma-Gamma
 - [x] Pareto/NBD and model diagnostics (calibration/holdout split)
 - [x] Charts: cohort heatmap, RFM segments, holdout
-- [ ] Churn labelling and survival curves
+- [x] Churn labelling and survival curves
 - [ ] LazyFrame / DuckDB support
 - [ ] Uplift and causal effect estimation for campaigns
 

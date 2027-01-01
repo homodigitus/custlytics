@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 import narwhals as nw
 from narwhals.typing import IntoDataFrameT
 
-from custlytics._utils import days_between, freq_to_days, resolve_end, to_frame
+from custlytics._utils import days_between, freq_to_days, resolve_end, start_of_day, to_frame
 
 
 def summary_data_from_transaction_data(
@@ -129,8 +129,8 @@ def calibration_and_holdout_data(
     cols = [customer_id_col, datetime_col, *([monetary_value_col] if monetary_value_col else [])]
     frame = to_frame(transactions, cols)
     unit = freq_to_days(freq)
-    cal_day = _start_of_day(calibration_period_end)
-    end_day = _start_of_day(resolve_end(frame, datetime_col, observation_period_end))
+    cal_day = start_of_day(calibration_period_end)
+    end_day = start_of_day(resolve_end(frame, datetime_col, observation_period_end))
     if end_day <= cal_day:
         raise ValueError("calibration_period_end must be before the end of the observation period")
 
@@ -161,7 +161,3 @@ def calibration_and_holdout_data(
     if monetary_value_col:
         out = out.with_columns(nw.col("monetary_value_holdout").fill_null(0.0))
     return out.sort(customer_id_col).to_native()
-
-
-def _start_of_day(moment: datetime) -> datetime:
-    return moment.replace(hour=0, minute=0, second=0, microsecond=0)

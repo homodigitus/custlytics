@@ -44,6 +44,11 @@ def resolve_end(
     return end
 
 
+def start_of_day(moment: datetime) -> datetime:
+    """Midnight at the start of the given day."""
+    return moment.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def same_backend(frame: nw.DataFrame[Any], data: dict[str, list[Any]]) -> nw.DataFrame[Any]:
     """Build a small frame on the same backend (pandas/polars) as ``frame``."""
     return nw.from_dict(data, backend=nw.get_native_namespace(frame))
