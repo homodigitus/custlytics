@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+No breaking changes.
+
+### Added
+
+- `time_to_repeat`: days from first to second purchase.
+- `churn_labels`: inactivity-based churn with a given or data-driven threshold.
+- `kaplan_meier`: survival curves with confidence intervals, optionally per group.
+- `plotting.plot_survival`.
+
 ## 0.3.0
 
 ### Changed (results or calls differ from 0.2.0)
