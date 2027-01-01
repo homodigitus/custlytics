@@ -1,24 +1,26 @@
-"""Probabilistic customer lifetime value: BG/NBD and Gamma-Gamma.
+"""Probabilistic customer lifetime value: BG/NBD, Pareto/NBD and Gamma-Gamma.
 
 Install with ``pip install "custlytics[clv]"`` (adds numpy and scipy).
 
-The models follow Fader, Hardie & Lee (2005) "Counting Your Customers the Easy Way" (BG/NBD)
-and Fader, Hardie & Lee (2005) "RFM and CLV: Using Iso-Value Curves" (Gamma-Gamma). Method
-names match ``lifetimes`` so existing code ports with minimal changes. Inputs are the output of
+The models follow Fader, Hardie & Lee (2005) "Counting Your Customers the Easy Way" (BG/NBD),
+Schmittlein, Morrison & Colombo (1987) "Counting Your Customers" (Pareto/NBD) and Fader, Hardie &
+Lee (2005) "RFM and CLV: Using Iso-Value Curves" (Gamma-Gamma). Method names match ``lifetimes``
+so existing code ports with minimal changes. Inputs are the output of
 :func:`custlytics.summary_data_from_transaction_data` (pandas or polars) or plain arrays.
 
 Typical flow::
 
-    summary = cl.summary_data_from_transaction_data(tx, "customer_id", "date", "amount")
+    summary = cl.summary_data_from_transaction_data(tx, "customer_id", "date", "amount", freq="W")
     bgf = BetaGeoFitter().fit(summary)
     ggf = GammaGammaFitter().fit(summary)
-    scores = predict_clv(summary, bgf, ggf, time=12)
+    scores = predict_clv(summary, bgf, ggf, time=12, freq="W")  # same freq as the summary
 """
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar, Self
 
 try:
     import numpy as np
@@ -46,8 +48,15 @@ def _arr(x: ArrayLike) -> Array:
 
 
 def _columns(summary: Any, *cols: str) -> list[Array]:
-    """Extract columns from a pandas/polars frame as float arrays."""
+    """Extract columns from a pandas/polars frame as float arrays.
+
+    Falls back to ``<name>_cal`` so the output of ``calibration_and_holdout_data`` can be
+    passed to ``fit`` directly.
+    """
     frame = nw.from_native(summary, eager_only=True)
+    cols = tuple(
+        c if c in frame.columns or f"{c}_cal" not in frame.columns else f"{c}_cal" for c in cols
+    )
     missing = [c for c in cols if c not in frame.columns]
     if missing:
         raise KeyError(f"Missing column(s): {missing}. Available: {frame.columns}")
@@ -73,11 +82,102 @@ def _fit_log_params(
     return np.exp(res.x)
 
 
+def _month_factor(freq: str | None) -> float:
+    """Model periods per month. ``freq`` is mandatory: a wrong unit silently scales CLV."""
+    if freq is None:
+        raise ValueError(
+            "freq is required: pass the time unit of recency and T, i.e. the freq used in "
+            'summary_data_from_transaction_data ("D" unless you set it)'
+        )
+    if freq not in _MONTH_FACTOR:
+        raise ValueError(f"freq must be one of {sorted(_MONTH_FACTOR)}, got {freq!r}")
+    return _MONTH_FACTOR[freq]
+
+
+# --------------------------------------------------------------------------- shared base
+
+
+@dataclass
+class TransactionModel(ABC):
+    """Common interface of the purchase-count models (BG/NBD and Pareto/NBD)."""
+
+    penalizer_coef: float = 0.0
+    params_: dict[str, float] | None = None
+    log_likelihood_: float | None = None
+
+    _names: ClassVar[tuple[str, ...]] = ()
+
+    def fit(
+        self,
+        summary: Any = None,
+        *,
+        frequency: ArrayLike | None = None,
+        recency: ArrayLike | None = None,
+        T: ArrayLike | None = None,
+        initial_params: ArrayLike | None = None,
+    ) -> Self:
+        """Fit on a summary frame (``frequency, recency, T`` columns) or on arrays.
+
+        ``log_likelihood_`` is the mean per customer, so models fitted on the same data can be
+        compared directly.
+        """
+        x, t_x, T_ = self._inputs(summary, frequency, recency, T)
+        if np.any((x > 0) & (t_x <= 0)) or np.any(t_x > T_):
+            raise ValueError("Need 0 < recency <= T for customers with frequency > 0")
+
+        def neg_ll(params: Array) -> float:
+            return -float(np.mean(self._log_likelihood(params, x, t_x, T_)))
+
+        params = _fit_log_params(neg_ll, len(self._names), initial_params, self.penalizer_coef)
+        self.params_ = {k: float(v) for k, v in zip(self._names, params, strict=True)}
+        self.log_likelihood_ = -neg_ll(params)
+        return self
+
+    @abstractmethod
+    def _log_likelihood(self, params: Array, x: Array, t_x: Array, T: Array) -> Array: ...
+
+    @abstractmethod
+    def conditional_expected_number_of_purchases_up_to_time(
+        self, t: ArrayLike, frequency: ArrayLike, recency: ArrayLike, T: ArrayLike
+    ) -> Array:
+        """Expected purchases in the next ``t`` periods for a customer with this history."""
+
+    @abstractmethod
+    def conditional_probability_alive(
+        self, frequency: ArrayLike, recency: ArrayLike, T: ArrayLike
+    ) -> Array:
+        """Probability the customer is still active at the end of the observation window."""
+
+    @abstractmethod
+    def expected_number_of_purchases_up_to_time(self, t: ArrayLike) -> Array:
+        """Expected purchases within ``t`` periods for a newly acquired customer."""
+
+    def predict(
+        self, t: ArrayLike, frequency: ArrayLike, recency: ArrayLike, T: ArrayLike
+    ) -> Array:
+        """Alias of :meth:`conditional_expected_number_of_purchases_up_to_time`."""
+        return self.conditional_expected_number_of_purchases_up_to_time(t, frequency, recency, T)
+
+    def _params(self) -> tuple[float, ...]:
+        if self.params_ is None:
+            raise RuntimeError("Model is not fitted yet. Call fit() first.")
+        return tuple(self.params_[k] for k in self._names)
+
+    @staticmethod
+    def _inputs(summary: Any, frequency: Any, recency: Any, T: Any) -> tuple[Array, Array, Array]:
+        if summary is not None:
+            x, t_x, T_ = _columns(summary, "frequency", "recency", "T")
+            return x, t_x, T_
+        if frequency is None or recency is None or T is None:
+            raise ValueError("Pass a summary frame or all of frequency, recency and T")
+        return _arr(frequency), _arr(recency), _arr(T)
+
+
 # --------------------------------------------------------------------------- BG/NBD
 
 
 @dataclass
-class BetaGeoFitter:
+class BetaGeoFitter(TransactionModel):
     """BG/NBD model of repeat-purchase behaviour.
 
     Purchases follow a Poisson process with a Gamma(r, alpha) distributed rate; after each
@@ -89,34 +189,9 @@ class BetaGeoFitter:
         L2 penalty on the parameters. Use a small value (e.g. 0.001) when the fit is unstable.
     """
 
-    penalizer_coef: float = 0.0
-    params_: dict[str, float] | None = None
-    log_likelihood_: float | None = None
+    _names: ClassVar[tuple[str, ...]] = ("r", "alpha", "a", "b")
 
-    def fit(
-        self,
-        summary: Any = None,
-        *,
-        frequency: ArrayLike | None = None,
-        recency: ArrayLike | None = None,
-        T: ArrayLike | None = None,
-        initial_params: ArrayLike | None = None,
-    ) -> BetaGeoFitter:
-        """Fit on a summary frame (``frequency, recency, T`` columns) or on arrays."""
-        x, t_x, T_ = self._inputs(summary, frequency, recency, T)
-        if np.any((x > 0) & (t_x <= 0)) or np.any(t_x > T_):
-            raise ValueError("Need 0 < recency <= T for customers with frequency > 0")
-
-        def neg_ll(params: Array) -> float:
-            return -float(np.mean(self._log_likelihood(params, x, t_x, T_)))
-
-        r, alpha, a, b = _fit_log_params(neg_ll, 4, initial_params, self.penalizer_coef)
-        self.params_ = {"r": float(r), "alpha": float(alpha), "a": float(a), "b": float(b)}
-        self.log_likelihood_ = -neg_ll(np.array([r, alpha, a, b]))
-        return self
-
-    @staticmethod
-    def _log_likelihood(params: Array, x: Array, t_x: Array, T: Array) -> Array:
+    def _log_likelihood(self, params: Array, x: Array, t_x: Array, T: Array) -> Array:
         r, alpha, a, b = params
         a1 = gammaln(r + x) - gammaln(r) + r * np.log(alpha)
         a2 = gammaln(a + b) + gammaln(b + x) - gammaln(b) - gammaln(a + b + x)
@@ -164,26 +239,87 @@ class BetaGeoFitter:
             (a + b - 1) / (a - 1) * (1 - hyp * (alpha / (alpha + t)) ** r), dtype=np.float64
         )
 
-    def predict(
-        self, t: ArrayLike, frequency: ArrayLike, recency: ArrayLike, T: ArrayLike
-    ) -> Array:
-        """Alias of :meth:`conditional_expected_number_of_purchases_up_to_time`."""
-        return self.conditional_expected_number_of_purchases_up_to_time(t, frequency, recency, T)
 
-    def _params(self) -> tuple[float, float, float, float]:
-        if self.params_ is None:
-            raise RuntimeError("Model is not fitted yet. Call fit() first.")
-        p = self.params_
-        return p["r"], p["alpha"], p["a"], p["b"]
+# --------------------------------------------------------------------------- Pareto/NBD
+
+
+@dataclass
+class ParetoNBDFitter(TransactionModel):
+    """Pareto/NBD model of repeat-purchase behaviour.
+
+    Purchases follow a Poisson process with a Gamma(r, alpha) distributed rate; each customer's
+    lifetime is exponential with a Gamma(s, beta) distributed dropout rate. Unlike BG/NBD,
+    customers can drop out at any time, so one-time buyers can also be inactive.
+
+    Parameters
+    ----------
+    penalizer_coef:
+        L2 penalty on the parameters. Use a small value (e.g. 0.001) when the fit is unstable.
+    """
+
+    _names: ClassVar[tuple[str, ...]] = ("r", "alpha", "s", "beta")
 
     @staticmethod
-    def _inputs(summary: Any, frequency: Any, recency: Any, T: Any) -> tuple[Array, Array, Array]:
-        if summary is not None:
-            x, t_x, T_ = _columns(summary, "frequency", "recency", "T")
-            return x, t_x, T_
-        if frequency is None or recency is None or T is None:
-            raise ValueError("Pass a summary frame or all of frequency, recency and T")
-        return _arr(frequency), _arr(recency), _arr(T)
+    def _log_dropout_integral(params: Array, x: Array, t_x: Array, T: Array) -> Array:
+        """Log of ``s * integral from t_x to T of (alpha + u)^-(r + x) (beta + u)^-(s + 1) du``."""
+        r, alpha, s, beta = params
+        n = r + s + x
+        # Expand around the larger scale so the hypergeometric argument stays in [0, 1).
+        big, small = max(alpha, beta), min(alpha, beta)
+        other = r + x if alpha >= beta else np.full_like(x, s + 1)
+
+        def log_tail(u: Array) -> Array:
+            # Integral from u to infinity. The Euler-transformed 2F1(1, other; n + 1; z) has
+            # only positive terms and does not overflow for frequent buyers.
+            z = (big - small) / (big + u)
+            log_scale = -other * np.log(big + u) - (n - other) * np.log(small + u)
+            return np.asarray(log_scale + np.log(hyp2f1(1.0, other, n + 1, z)) - np.log(n))
+
+        upper, lower = log_tail(t_x), log_tail(T)
+        with np.errstate(divide="ignore"):
+            diff = upper + np.log(-np.expm1(np.minimum(lower - upper, 0.0)))
+        return np.asarray(np.log(s) + diff, dtype=np.float64)
+
+    def _log_likelihood(self, params: Array, x: Array, t_x: Array, T: Array) -> Array:
+        r, alpha, s, beta = params
+        alive = -(r + x) * np.log(alpha + T) - s * np.log(beta + T)
+        dropped = self._log_dropout_integral(params, x, t_x, T)
+        const = gammaln(r + x) - gammaln(r) + r * np.log(alpha) + s * np.log(beta)
+        return np.asarray(const + np.logaddexp(alive, dropped), dtype=np.float64)
+
+    def conditional_probability_alive(
+        self, frequency: ArrayLike, recency: ArrayLike, T: ArrayLike
+    ) -> Array:
+        """Probability the customer is still active at the end of the observation window."""
+        params = self._params()
+        r, alpha, s, beta = params
+        x, t_x, T_ = np.broadcast_arrays(_arr(frequency), _arr(recency), _arr(T))
+        alive = -(r + x) * np.log(alpha + T_) - s * np.log(beta + T_)
+        dropped = self._log_dropout_integral(np.array(params), x, t_x, T_)
+        return np.asarray(expit(alive - dropped), dtype=np.float64)
+
+    def conditional_expected_number_of_purchases_up_to_time(
+        self, t: ArrayLike, frequency: ArrayLike, recency: ArrayLike, T: ArrayLike
+    ) -> Array:
+        """Expected purchases in the next ``t`` periods for a customer with this history."""
+        r, alpha, s, beta = self._params()
+        t, x, T_ = _arr(t), _arr(frequency), _arr(T)
+        p_alive = self.conditional_probability_alive(frequency, recency, T)
+        rate = (r + x) / (alpha + T_)
+        return np.asarray(p_alive * rate * self._expected_active_time(t, beta + T_, s))
+
+    def expected_number_of_purchases_up_to_time(self, t: ArrayLike) -> Array:
+        """Expected purchases within ``t`` periods for a newly acquired customer."""
+        r, alpha, s, beta = self._params()
+        return np.asarray(r / alpha * self._expected_active_time(_arr(t), _arr(beta), s))
+
+    @staticmethod
+    def _expected_active_time(t: Array, scale: Array, s: float) -> Array:
+        """Expected time alive within ``t`` periods; continuous through ``s = 1``."""
+        log_growth = np.log1p(t / scale)
+        if abs(s - 1) < 1e-9:
+            return np.asarray(scale * log_growth)
+        return np.asarray(-scale * np.expm1(-(s - 1) * log_growth) / (s - 1))
 
 
 # --------------------------------------------------------------------------- Gamma-Gamma
@@ -251,22 +387,21 @@ class GammaGammaFitter:
 
     def customer_lifetime_value(
         self,
-        transaction_model: BetaGeoFitter,
+        transaction_model: TransactionModel,
         frequency: ArrayLike,
         recency: ArrayLike,
         T: ArrayLike,
         monetary_value: ArrayLike,
         time: int = 12,
         discount_rate: float = 0.01,
-        freq: str = "D",
+        freq: str | None = None,
     ) -> Array:
         """Discounted CLV over ``time`` months.
 
-        ``freq`` is the unit of recency/T ("D", "W" or "M"); ``discount_rate`` is monthly.
+        ``freq`` is the unit of recency/T ("D", "W" or "M") and must be given explicitly
+        (lifetimes assumes "D"); ``discount_rate`` is monthly.
         """
-        if freq not in _MONTH_FACTOR:
-            raise ValueError(f"freq must be one of {sorted(_MONTH_FACTOR)}, got {freq!r}")
-        factor = _MONTH_FACTOR[freq]
+        factor = _month_factor(freq)
         avg_value = self.conditional_expected_average_profit(frequency, monetary_value)
         clv = np.zeros_like(avg_value)
         for month in range(1, time + 1):
@@ -289,23 +424,23 @@ class GammaGammaFitter:
 
 def predict_clv(
     summary: IntoDataFrameT,
-    transaction_model: BetaGeoFitter,
+    transaction_model: TransactionModel,
     value_model: GammaGammaFitter | None = None,
     *,
     time: int = 12,
     discount_rate: float = 0.01,
-    freq: str = "D",
+    freq: str | None = None,
 ) -> IntoDataFrameT:
     """Add per-customer predictions to a summary frame (pandas or polars in, same type out).
 
     Adds ``p_alive`` and ``expected_purchases`` (over ``time`` months). With a fitted
     ``value_model`` and a ``monetary_value`` column also adds ``expected_avg_value`` and ``clv``.
+
+    ``freq`` is required and must equal the ``freq`` the summary was built with ("D" or "W").
     """
-    if freq not in _MONTH_FACTOR:
-        raise ValueError(f"freq must be one of {sorted(_MONTH_FACTOR)}, got {freq!r}")
+    horizon = time * _month_factor(freq)
     frame = nw.from_native(summary, eager_only=True)
     x, t_x, T_ = _columns(summary, "frequency", "recency", "T")
-    horizon = time * _MONTH_FACTOR[freq]
     native = nw.get_native_namespace(frame)
     new: dict[str, Array] = {
         "p_alive": transaction_model.conditional_probability_alive(x, t_x, T_),
