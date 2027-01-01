@@ -81,6 +81,11 @@ link = "https://github.com/homodigitus/custlytics"
 icon = "fontawesome/brands/python"
 link = "https://pypi.org/project/custlytics/"
 
+[[project.extra.social]]
+icon = "simple/buymeacoffee"
+link = "https://buymeacoffee.com/mozturkmen"
+name = "Buy me a coffee"
+
 [project.markdown_extensions]
 admonition = {}
 attr_list = {}

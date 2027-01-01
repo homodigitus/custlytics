@@ -38,3 +38,9 @@ pip install "custlytics[polars,clv,causal,wallet,plot]"
 - **Checked against the originals.** Results are compared with lifetimes, lifelines, DoubleML, EconML
   and published estimates. See [how it was tested](about/validation.md).
 - **Open about limits.** Every guide says when a method does not work, with numbers from real data.
+
+## Support the project
+
+custlytics is free and open source. If it saves you time, you can
+[buy me a coffee](https://buymeacoffee.com/mozturkmen). A star on
+[GitHub](https://github.com/homodigitus/custlytics) or a bug report helps just as much.

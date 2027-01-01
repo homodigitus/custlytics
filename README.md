@@ -79,6 +79,12 @@ uv run python scripts/run_docs.py --update   # refresh outputs and figures in th
 Bug reports and ideas are welcome in the
 [issues](https://github.com/homodigitus/custlytics/issues).
 
+## Support
+
+custlytics is free and open source. If it saves you time, you can buy me a coffee:
+
+<a href="https://buymeacoffee.com/mozturkmen"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black"></a>
+
 ## License
 
 MIT

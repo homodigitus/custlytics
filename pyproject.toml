@@ -25,6 +25,7 @@ dependencies = [
 Homepage = "https://github.com/homodigitus/custlytics"
 Documentation = "https://homodigitus.github.io/custlytics/"
 Issues = "https://github.com/homodigitus/custlytics/issues"
+Funding = "https://buymeacoffee.com/mozturkmen"
 Changelog = "https://github.com/homodigitus/custlytics/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
